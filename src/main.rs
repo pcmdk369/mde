@@ -10,6 +10,9 @@ use std::{
 };
 use walkdir::WalkDir;
 
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+
 #[derive(Debug, Serialize, Deserialize)]
 struct Manifest {
     format_version: u32,
@@ -140,7 +143,10 @@ fn verify_baseline(directory: &Path, manifest_path: &Path) -> Result<bool, Strin
     }
 
     if differences == 0 {
-        println!("PASS: all {} baseline files match; no additions detected.", expected.len());
+        println!(
+            "PASS: all {} baseline files match; no additions detected.",
+            expected.len()
+        );
         Ok(true)
     } else {
         println!("FAIL: {differences} integrity difference(s) detected.");
@@ -148,15 +154,34 @@ fn verify_baseline(directory: &Path, manifest_path: &Path) -> Result<bool, Strin
     }
 }
 
+#[cfg(unix)]
+fn apply_readonly(path: &Path, readonly: bool) -> io::Result<()> {
+    let metadata = fs::metadata(path)?;
+    let mut permissions = metadata.permissions();
+    let mode = permissions.mode();
+    // Freeze removes all write bits. Unfreeze restores owner-write only, avoiding
+    // accidental group/world write access.
+    permissions.set_mode(if readonly { mode & !0o222 } else { mode | 0o200 });
+    fs::set_permissions(path, permissions)
+}
+
+#[cfg(not(unix))]
+fn apply_readonly(path: &Path, readonly: bool) -> io::Result<()> {
+    let metadata = fs::metadata(path)?;
+    let mut permissions = metadata.permissions();
+    permissions.set_readonly(readonly);
+    fs::set_permissions(path, permissions)
+}
+
 fn set_file_readonly(path: &Path, readonly: bool) -> Result<(), String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     if !metadata.is_file() {
-        return Err("Only regular files are supported; directories and symlinks are refused.".into());
+        return Err(
+            "Only regular files are supported; directories and symlinks are refused.".into(),
+        );
     }
 
-    let mut permissions = metadata.permissions();
-    permissions.set_readonly(readonly);
-    fs::set_permissions(path, permissions).map_err(|e| e.to_string())?;
+    apply_readonly(path, readonly).map_err(|e| e.to_string())?;
 
     if readonly {
         println!("READ-ONLY flag set: {}", path.display());
@@ -188,7 +213,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         }
         Some("verify") if args.len() == 4 => {
             let passed = verify_baseline(Path::new(&args[2]), Path::new(&args[3]))?;
-            Ok(if passed { ExitCode::SUCCESS } else { ExitCode::from(2) })
+            Ok(if passed {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(2)
+            })
         }
         Some("inspect") if args.len() == 3 => {
             let (hash, size) = sha256_file(Path::new(&args[2])).map_err(|e| e.to_string())?;
@@ -234,7 +263,10 @@ mod tests {
         let file = dir.path().join("sample.txt");
         fs::write(&file, b"abc").unwrap();
         let (hash, size) = sha256_file(&file).unwrap();
-        assert_eq!(hash, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            hash,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         assert_eq!(size, 3);
     }
 
