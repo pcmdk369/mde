@@ -5,7 +5,7 @@ use std::{
     env,
     fs::{self, File},
     io::{self, Read},
-    path::{Path, PathBuf},
+    path::Path,
     process::ExitCode,
 };
 use walkdir::WalkDir;
