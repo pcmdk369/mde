@@ -1,92 +1,74 @@
 # PCMDK369™ Micro Defence Engine (MDE)
 
-**Version:** 0.1.0  
-**Status:** Working local MVP / not production endpoint protection  
+**Version:** 0.2.0  
+**Status:** Local-first integrity utility; not production endpoint protection  
 **Language:** Rust  
-**Operating model:** Local-first; the current CLI works without a network connection.
+**Offline operation:** Core CLI works locally without a runtime network connection.
 
-MDE is a defensive security project for systems and devices that PCMDK369 is authorized to administer. This first release provides practical, offline file-integrity checking and a reversible read-only file flag.
-
-## Implemented in v0.1.0
+## Implemented
 
 - SHA-256 file inspection.
-- Create a JSON integrity baseline for a directory.
-- Verify a directory against a baseline and report modified, missing and new files.
-- Set or clear the read-only flag on one regular file.
-- No network dependency at runtime.
-- Automated tests and CI build checks.
+- Directory integrity baseline and verification.
+- Detection of modified, missing and newly added files.
+- Manifest format/version, digest, duplicate-path and traversal-path validation.
+- Refusal to store a manifest inside the monitored directory.
+- Temporary-file + sync + rename manifest writes.
+- Basic reversible read-only permission control for regular files; symlinks and directories are refused.
+- Automated tests and CI checks.
 
-## Important limitations
+## Limitations — read before deployment
 
-This release is **not** a complete antivirus, firewall, network intrusion prevention system, endpoint detection platform, or data-loss-prevention gateway. It does not automatically inspect or block network transfers, terminate remote attackers, freeze third-party computers, or guarantee protection against an administrator or privileged malware.
+MDE 0.2.0 is **not** an antivirus, firewall, EDR, network intrusion prevention system, or data-loss-prevention gateway. It does not continuously monitor files, automatically block network transfers, isolate remote systems, or restore backups.
 
-The read-only flag is a basic operating-system permission. A privileged user or process may be able to change it. On Unix, `unfreeze` restores owner-write permission only; it does not reconstruct the file's exact previous mode. Keep integrity manifests outside the monitored directory and protect them with separate access controls or offline storage.
+A SHA-256 manifest is only as trustworthy as its storage and creation process. This version does not cryptographically sign manifests. Store the manifest outside the monitored directory, restrict write access, and retain a protected backup. An attacker who can replace both the data and unsigned manifest may defeat comparison.
+
+File read-only flags are basic OS permissions, not tamper-proof controls. Privileged users and processes may bypass them. On Unix, unfreeze grants owner-write permission; it does not restore the exact original permission mode. Windows and Unix permission semantics differ.
+
+Filesystem scanning is a point-in-time best-effort check. Concurrent changes, hard links, mount points, permission errors and hostile privileged processes require additional controls in a future hardened agent.
 
 ## Requirements
 
-- Rust stable toolchain (install using [rustup](https://rustup.rs/)).
-- Cargo.
-- Windows, Linux or macOS for the CLI; platform behaviour of read-only permissions can differ.
+- Rust stable toolchain and Cargo.
+- Windows, Linux or macOS. Platform-specific behaviour must be validated on the target OS.
 
 ## Build and test
 
 ```bash
-cargo fmt --check
-cargo test
+cargo fmt --all -- --check
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
 cargo build --release
 ```
 
-The first build downloads Rust dependencies. After dependencies are cached, normal builds and CLI operations do not need a network connection.
-
 ## Usage
 
-Run commands from the repository root:
-
 ```bash
-# Inspect one file and print its SHA-256 digest
 cargo run -- inspect ./important.txt
-
-# Create an integrity baseline for a directory
-cargo run -- baseline ./protected-data ./baseline.json
-
-# Verify the directory against the saved baseline
-cargo run -- verify ./protected-data ./baseline.json
-
-# Set the read-only flag on a regular file
+cargo run -- baseline ./protected-data ./mde-baseline.json
+cargo run -- verify ./protected-data ./mde-baseline.json
 cargo run -- freeze ./protected-data/important.txt
-
-# Restore the file's previous writable state (only if it was writable before)
 cargo run -- unfreeze ./protected-data/important.txt
 ```
 
-For a release binary, use `target/release/mde` (Windows: `target/release/mde.exe`).
+The manifest must be outside the monitored directory. Exit codes: `0` success/no differences, `2` integrity differences, `64` invalid command/arguments, other non-zero values indicate operational errors.
 
-### Exit codes
+## Safe baseline workflow
 
-- `0`: command completed; for verify, no differences found.
-- `2`: integrity differences were detected.
-- `64`: invalid command or arguments.
-- Other non-zero: operational error.
+1. Create a clean, trusted data set and inspect it before baselining.
+2. Store the baseline outside the monitored directory.
+3. Restrict manifest write access separately from monitored data.
+4. Keep an offline or otherwise protected manifest backup.
+5. Run verification on an approved schedule.
+6. Investigate differences before taking remediation actions.
 
-### Safe baseline workflow
+## Roadmap
 
-1. Review the directory and remove files that should not be monitored.
-2. Create the baseline.
-3. Move the manifest outside the monitored directory.
-4. Restrict write access to the manifest and keep a protected backup.
-5. Run verification on a schedule using your own approved task scheduler.
-6. Investigate every reported difference before restoring files.
+Continuous filesystem event monitoring, signed manifests and policies, quarantine, authenticated managed-device controls, website transfer gateway enforcement, central management and recovery are future milestones. They must not be treated as implemented until code, tests and deployment evidence exist.
 
-A baseline only tells you whether files differ from the saved reference. It does not prove that the original baseline was trustworthy.
+## Security
 
-## Planned development
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan. Network enforcement, operating-system event monitoring, central management, signed policy updates and managed-device isolation are future milestones and must be separately tested before production use.
-
-## Security reporting
-
-Please do not publish exploitable vulnerabilities in public issues. Follow [SECURITY.md](SECURITY.md).
+See [SECURITY.md](SECURITY.md). Use only on devices and infrastructure you own or are explicitly authorized to administer.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT.
