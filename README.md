@@ -20,7 +20,7 @@ MDE is a defensive security project for systems and devices that PCMDK369 is aut
 
 This release is **not** a complete antivirus, firewall, network intrusion prevention system, endpoint detection platform, or data-loss-prevention gateway. It does not automatically inspect or block network transfers, terminate remote attackers, freeze third-party computers, or guarantee protection against an administrator or privileged malware.
 
-The read-only flag is a basic operating-system permission. A privileged user or process may be able to change it. Keep integrity manifests outside the monitored directory and protect them with separate access controls or offline storage.
+The read-only flag is a basic operating-system permission. A privileged user or process may be able to change it. On Unix, `unfreeze` restores owner-write permission only; it does not reconstruct the file's exact previous mode. Keep integrity manifests outside the monitored directory and protect them with separate access controls or offline storage.
 
 ## Requirements
 
