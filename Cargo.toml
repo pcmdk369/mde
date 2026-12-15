@@ -1,6 +1,6 @@
 [package]
 name = "pcmdk369-mde"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "PCMDK369 Micro Defence Engine - offline file integrity and local protection MVP"
 license = "MIT"
