@@ -161,7 +161,11 @@ fn apply_readonly(path: &Path, readonly: bool) -> io::Result<()> {
     let mode = permissions.mode();
     // Freeze removes all write bits. Unfreeze restores owner-write only, avoiding
     // accidental group/world write access.
-    permissions.set_mode(if readonly { mode & !0o222 } else { mode | 0o200 });
+    permissions.set_mode(if readonly {
+        mode & !0o222
+    } else {
+        mode | 0o200
+    });
     fs::set_permissions(path, permissions)
 }
 
